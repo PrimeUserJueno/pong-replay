@@ -22,6 +22,15 @@ article { padding:clamp(8px,2vw,16px); background:#182428; border:1px solid #345
 .cell:nth-child(9n+1) { outline:1px solid #7b9b92; }
 .stats { margin-bottom:0; line-height:1.5; }
 .note { color:#c1d4ce; line-height:1.5; }
+#tick, .stats, input[type=number] { font-variant-numeric: tabular-nums }
+#status { min-height: 1.6em }
+.stats { min-height: 3.2em }
+#play { min-width: 5.6em; text-align: center }
+.guide { margin: 18px 0 8px; background:#182428; border:1px solid #34514b; border-radius:8px; padding:10px 14px }
+.guide summary { cursor:pointer; font-weight:650 }
+.guide h3 { font-size:1rem; margin:12px 0 6px }
+.guide ul { margin:6px 0 8px; padding-left:1.2em }
+@media (max-width:570px) { .panels { grid-template-columns: minmax(0, 1fr) } .stats { min-height: 4.8em } }
 </style>
 </head>
 <body>
@@ -43,6 +52,34 @@ article { padding:clamp(8px,2vw,16px); background:#182428; border:1px solid #345
 <article><h2 id="name1">Control</h2><div class="sheet" id="sheet1" role="img" aria-label="Control board"></div><p class="stats" id="stats1"></p></article>
 </div>
 <p class="note">Each arm runs its own paddle and ball trajectory. Both panels use the same clock. The outlined first column is the paddle column.</p>
+
+<details class="guide">
+<summary>How to read this replay</summary>
+<div class="guide-body">
+<p>Each board is the 4×9 pixel picture the player sees (4 rows by 9 columns). During normal play, lit squares are the ball and paddle. A <strong>tick</strong> is one game step; each tick has <strong>5 slots</strong> (five sub-step samples). <strong>Slot</strong> picks which sample is shown.</p>
+<p><strong>Why the board flashes white or fills with static (not a bug):</strong> In solo pixel runs, right after a hit or miss the board briefly switches to a feedback signal before returning to the game picture:</p>
+<ul>
+<li><strong>Hit window (2 ticks):</strong> All 36 squares turn solid white.</li>
+<li><strong>Miss window (~10 ticks):</strong> All 36 squares fill with random black, gray, and white static (which can redraw from slot to slot).</li>
+<li><strong>Blank window:</strong> All 36 squares stay empty and dark (<code>C2</code> control).</li>
+</ul>
+<p><em>Note on head-to-head viewers P1-C and P1-V2: the logged head-to-head frames keep the normal game picture during feedback windows rather than flashing white or static.</em></p>
+<p><strong>Stats:</strong> <strong>Action</strong> is the paddle move (<code>up</code>, <code>stay</code>, or <code>down</code>). <strong>Event</strong> is what happened on that tick (<code>hit</code>, <code>miss</code>, or <code>none</code>). <strong>Hits</strong> and <strong>Misses</strong> are running totals. <strong>Rolling 500-tick hit rate</strong> is <code>hits / (hits + misses)</code> over the last 500 ticks.</p>
+<h3>Controls legend</h3>
+<ul>
+<li><strong>P / SI:</strong> Henri's active run—Henri's brain-inspired circuit moves the paddle from the pixel picture (a proto-synthetic intelligence, not conventional AI).</li>
+<li><strong>C1 (Frozen control):</strong> Starting state is locked so no learning occurs during the run.</li>
+<li><strong>C2 (Blank-signal control):</strong> Feedback windows are left empty/dark to test whether activity without feedback explains performance.</li>
+<li><strong>C3 (Unrelated-signal control):</strong> Feedback patterns are randomized rather than tied to game outcomes.</li>
+<li><strong>C4 (Random control):</strong> Paddle moves at random (pure chance baseline).</li>
+<li><strong>C5 (Random-sign feedback control):</strong> Hit/miss feedback signals are assigned by random flip instead of actual outcomes, testing whether gains depend on real outcomes.</li>
+</ul>
+<h3>P1-A notes</h3>
+<p>Two panels comparing <code>P</code> beside <code>C1</code> or <code>C4</code>. The outlined first column is the paddle column. Action codes: <code>0 = up</code>, <code>1 = stay</code>, <code>2 = down</code>. Feedback labels show <code>Play</code>, <code>Hit feedback</code>, <code>Miss feedback</code>, and <code>Blank feedback</code>.</p>
+<p>Play steps by whole ticks and shows slot 5, the end-of-tick sample. Use Slot to inspect any of the five sub-step samples while paused. Action and event stay visible on every slot.</p>
+</div>
+</details>
+
 <script type="application/json" id="payload">{"1001/1":{"chunk":"pair-00.json","arms":["C1","C4"]},"1001/2":{"chunk":"pair-01.json","arms":["C1"]},"1002/1":{"chunk":"pair-02.json","arms":["C1","C4"]},"1003/1":{"chunk":"pair-03.json","arms":["C1","C4"]},"1004/1":{"chunk":"pair-04.json","arms":["C1","C4"]},"1005/1":{"chunk":"pair-05.json","arms":["C1","C4"]},"1006/1":{"chunk":"pair-06.json","arms":["C1","C4"]},"1007/1":{"chunk":"pair-07.json","arms":["C1","C4"]},"1008/1":{"chunk":"pair-08.json","arms":["C1","C4"]},"1009/1":{"chunk":"pair-09.json","arms":["C1","C4"]},"1010/1":{"chunk":"pair-10.json","arms":["C1","C4"]},"1011/1":{"chunk":"pair-11.json","arms":["C1","C4"]},"1012/1":{"chunk":"pair-12.json","arms":["C1","C4"]},"1013/1":{"chunk":"pair-13.json","arms":["C1","C4"]},"1014/1":{"chunk":"pair-14.json","arms":["C1","C4"]},"1015/1":{"chunk":"pair-15.json","arms":["C1","C4"]},"1016/1":{"chunk":"pair-16.json","arms":["C1","C4"]},"1017/1":{"chunk":"pair-17.json","arms":["C1","C4"]},"1018/1":{"chunk":"pair-18.json","arms":["C1","C4"]},"1019/1":{"chunk":"pair-19.json","arms":["C1","C4"]},"1020/1":{"chunk":"pair-20.json","arms":["C1","C4"]}}</script>
 <script>
 "use strict";
@@ -94,8 +131,8 @@ function render() {
     const through = slot === slotCount - 1 ? tick + 1 : tick;
     const total = contacts[through];
     const rate = total ? (100 * hits[through] / total).toFixed(1) + "%" : "—";
-    const event = slot === slotCount - 1 ? events[input.events[tick]] : "—";
-    const action = slot === slotCount - 1 ? actions[Number(input.actions[tick])] : "—";
+    const event = events[input.events[tick]];
+    const action = actions[Number(input.actions[tick])];
     ui("stats" + p).textContent = stimuli[input.stim[tick]] + " · Action " + action +
       " · Event " + event + " · Hit rate " + rate;
   });
@@ -124,7 +161,7 @@ async function load() {
     view = decoded;
     ui("name1").textContent = labels[arm];
     ui("sheet1").setAttribute("aria-label", arm + " board");
-    ui("status").textContent = "";
+    ui("status").textContent = "\u00a0";
     ui("play").disabled = false;
     render();
   } catch (error) {
@@ -136,17 +173,21 @@ function move(position) {
   render();
 }
 function animate(now) {
-  fraction += (now - lastTime) * 0.1 * Number(ui("speed").value);
+  fraction += (now - lastTime) * 0.02 * Number(ui("speed").value);
   lastTime = now;
   const step = Math.floor(fraction);
   fraction -= step;
-  if (step) move(cursor + step);
+  if (step) {
+    const tick = Math.floor(cursor / slotCount);
+    move((Math.min(tickCount - 1, tick + step) * slotCount) + (slotCount - 1));
+  }
   if (cursor === tickCount * slotCount - 1) pause();
   else playback = requestAnimationFrame(animate);
 }
 ui("play").onclick = () => {
   if (playback) return pause();
   if (cursor === tickCount * slotCount - 1) move(0);
+  move(Math.floor(cursor / slotCount) * slotCount + (slotCount - 1));
   lastTime = performance.now();
   fraction = 0;
   ui("play").textContent = "Pause";

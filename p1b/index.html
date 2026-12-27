@@ -15,8 +15,18 @@ input[type=number]{width:90px}input[type=range]{flex:1;min-width:130px;accent-co
 .panels{align-items:stretch}.panel{flex:1;min-width:0;background:var(--surface);border:1px solid #34445e;border-radius:12px;padding:15px;display:grid;gap:10px}
 .panel.flash{animation:flash .45s ease-out}@keyframes flash{0%{box-shadow:inset 0 0 0 4px #7cf0d5}100%{box-shadow:inset 0 0 0 0 #7cf0d5}}
 .board{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}.pixel{aspect-ratio:1.1;border:1px solid #33435a;border-radius:3px}
-.panel p,.foot{color:var(--muted);font-size:14px}.meta{min-height:2.8em}.foot{margin-top:14px}
-@media(max-width:570px){main{padding:12px}.panel{padding:8px}.board{gap:2px}}
+.panel p,.foot{color:var(--muted);font-size:14px}.meta{min-height:6.5em}.foot{margin-top:14px}
+#jump,.meta,.stage-line,.panel p{font-variant-numeric:tabular-nums}
+#status{min-height:1.6em}
+#play{min-width:5.6em;text-align:center}
+.panel.flash{animation:flash .45s ease-out}
+.guide{margin:18px 0 8px;background:var(--surface);border:1px solid #34445e;border-radius:12px;padding:12px 16px;color:var(--ink)}
+.guide summary{cursor:pointer;font-weight:650}
+.guide h3{font-size:1rem;margin:12px 0 6px}
+.guide ul{margin:6px 0 8px;padding-left:1.2em}
+.guide p{margin:8px 0;color:var(--ink)}
+@media(max-width:570px){main{padding:12px}.panel{padding:8px}.board{gap:2px}.panels{flex-direction:column}.meta{min-height:6.5em}}
+
 </style></head><body><main>
 <h1>Pong REV-2 Replay</h1>
 <div class="controls">
@@ -33,6 +43,32 @@ input[type=number]{width:90px}input[type=range]{flex:1;min-width:130px;accent-co
 <div class="panels" id="panels"></div>
 <p class="foot">Frames differ because each learner moves its own paddle.</p>
 <p class="foot" id="status" role="status"></p>
+
+<details class="guide">
+<summary>How to read this replay</summary>
+<div class="guide-body">
+<p>Each board is the 4×9 pixel picture the player sees (4 rows by 9 columns). During normal play, lit squares are the ball and paddle. A <strong>tick</strong> is one game step; each tick has <strong>5 slots</strong> (five sub-step samples). <strong>Slot</strong> picks which sample is shown.</p>
+<p><strong>Why the board flashes white or fills with static (not a bug):</strong> In solo pixel runs, right after a hit or miss the board briefly switches to a feedback signal before returning to the game picture:</p>
+<ul>
+<li><strong>Hit window (2 ticks):</strong> All 36 squares turn solid white.</li>
+<li><strong>Miss window (~10 ticks):</strong> All 36 squares fill with random black, gray, and white static (which can redraw from slot to slot).</li>
+<li><strong>Blank window:</strong> All 36 squares stay empty and dark (<code>C2</code> control).</li>
+</ul>
+<p><em>Note on head-to-head viewers P1-C and P1-V2: the logged head-to-head frames keep the normal game picture during feedback windows rather than flashing white or static.</em></p>
+<p><strong>Stats:</strong> <strong>Action</strong> is the paddle move (<code>up</code>, <code>stay</code>, or <code>down</code>). <strong>Event</strong> is what happened on that tick (<code>hit</code>, <code>miss</code>, or <code>none</code>). <strong>Hits</strong> and <strong>Misses</strong> are running totals. <strong>Rolling 500-tick hit rate</strong> is <code>hits / (hits + misses)</code> over the last 500 ticks.</p>
+<h3>Controls legend</h3>
+<ul>
+<li><strong>P / SI:</strong> Henri's active run—Henri's brain-inspired circuit moves the paddle from the pixel picture (a proto-synthetic intelligence, not conventional AI).</li>
+<li><strong>C1 (Frozen control):</strong> Starting state is locked so no learning occurs during the run.</li>
+<li><strong>C2 (Blank-signal control):</strong> Feedback windows are left empty/dark to test whether activity without feedback explains performance.</li>
+<li><strong>C3 (Unrelated-signal control):</strong> Feedback patterns are randomized rather than tied to game outcomes.</li>
+<li><strong>C4 (Random control):</strong> Paddle moves at random (pure chance baseline).</li>
+<li><strong>C5 (Random-sign feedback control):</strong> Hit/miss feedback signals are assigned by random flip instead of actual outcomes, testing whether gains depend on real outcomes.</li>
+</ul>
+<h3>P1-B notes</h3>
+<p>Compares two arms chosen from <code>P</code>, <code>P-frozen</code>, <code>B</code> (conventional baseline), <code>B-frozen</code>, <code>B-H</code> (conventional baseline that also sees the previous frame), <code>B-H-frozen</code>, <code>B-RT</code> (conventional baseline with extra post-reward retraining, report-only), and <code>C4</code>. <strong>Stages:</strong> <code>S1</code> base rules, <code>S2</code> controls flipped, <code>W1</code> washout (normal rules), <code>S3</code> slower ball, <code>W2</code> washout, <code>S4</code> ball hidden in middle columns, <code>W3</code> washout, <code>S5</code> 12 short games with random rule draws. <strong>Stage hit rate</strong> is hits divided by contacts in the current stage. <strong>TB grader h₀</strong> is the filed baseline hit rate (primary run only).</p>
+</div>
+</details>
 </main>
 
 
@@ -321,7 +357,7 @@ async function choose() {
     activeBlock = -1;
     buildTimeline();
     draw(time);
-    get('status').textContent = '';
+    get('status').textContent = '\u00a0';
   } catch (err) {
     if (token === request) get('status').textContent = err.message;
   }
