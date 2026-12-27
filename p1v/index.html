@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P1-V replay</title>
+<style>
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10151c; color: #edf3fa }
+body { max-width: 1440px; margin: 0 auto; padding: 24px }
+h1 { margin: 0 0 16px }
+h2 { font-size: 1.1rem; margin: 0 0 10px }
+button, input, select { font: inherit; padding: 5px 8px; color: inherit; accent-color: #76ded1 }
+button, input:not([type=range]), select { background: #202c3a; border: 1px solid #687a8e; border-radius: 4px }
+button:disabled { opacity: .55 }
+label { display: inline-flex; align-items: center; gap: 6px }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0 }
+#seek { width: 100%; padding-inline: 0 }
+#tick { width: 5em }
+#panels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr);
+          gap: 10px; overflow-x: auto }
+#panels.single { grid-auto-columns: minmax(190px, 660px) }
+article { background: #18222e; padding: 12px; border: 1px solid #364759; border-radius: 6px }
+p { margin: 8px 0 }
+canvas { display: block; width: 100% }
+.court { background: #293747 }
+.chart { position: relative; margin-top: 4px }
+.cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: #f2efe7 }
+.marker { display: inline-block; font-weight: 700; padding: 2px 6px; border-radius: 4px }
+.marker.hit { background: #76ded1; color: #10151c }
+.marker.miss { background: #ffb398; color: #10151c }
+.muted { color: #bccbda }
+</style>
+<main>
+<h1>P1-V replay</h1>
+<div class="controls">
+  <label>Pool <select id="mode">
+    <option value="solo">P1-V1 solo</option><option value="matches">P1-V2 head-to-head</option>
+  </select></label>
+  <label><span id="picker-label">Session</span> <select id="picker"></select></label>
+  <label>Slot <select id="slot">
+    <option value="0">1</option><option value="1">2</option><option value="2">3</option>
+    <option value="3">4</option><option value="4">5</option>
+  </select></label>
+</div>
+<div class="controls">
+  <button id="play" type="button" disabled>Play</button>
+  <button id="pause" type="button">Pause</button>
+  <button id="back" type="button">Step −1</button>
+  <button id="next" type="button">Step +1</button>
+  <label>Speed <select id="speed">
+    <option value="1">1 tick/s</option><option value="5">5 ticks/s</option>
+    <option value="20" selected>20 ticks/s</option><option value="60">60 ticks/s</option>
+  </select></label>
+  <label>Tick <input id="tick" type="number" min="0" max="5999" step="1" value="0"> / 5999</label>
+</div>
+<input id="seek" type="range" min="0" max="5999" value="0" aria-label="Jump to tick">
+<p class="muted">Stage · not logged &nbsp;|&nbsp; Rule-draw list · not logged</p>
+<p id="status" role="status"></p>
+<div id="panels"></div>
+<p id="note" class="muted">Frames differ because each player moves its own paddle.</p>
+</main>
+<script id="replays" type="application/json">
+{"solo":[{"seed":1001,"repeat":1,"arms":["solo-00-0.json","solo-00-1.json"]},{"seed":1001,"repeat":2,"arms":["solo-01-0.json","solo-01-1.json"]},{"seed":1002,"repeat":1,"arms":["solo-02-0.json","solo-02-1.json"]},{"seed":1003,"repeat":1,"arms":["solo-03-0.json","solo-03-1.json"]},{"seed":1004,"repeat":1,"arms":["solo-04-0.json","solo-04-1.json"]},{"seed":1005,"repeat":1,"arms":["solo-05-0.json","solo-05-1.json"]},{"seed":1006,"repeat":1,"arms":["solo-06-0.json","solo-06-1.json"]},{"seed":1007,"repeat":1,"arms":["solo-07-0.json","solo-07-1.json"]},{"seed":1008,"repeat":1,"arms":["solo-08-0.json","solo-08-1.json"]},{"seed":1009,"repeat":1,"arms":["solo-09-0.json","solo-09-1.json"]},{"seed":1010,"repeat":1,"arms":["solo-10-0.json","solo-10-1.json"]},{"seed":1011,"repeat":1,"arms":["solo-11-0.json","solo-11-1.json"]},{"seed":1012,"repeat":1,"arms":["solo-12-0.json","solo-12-1.json"]},{"seed":1013,"repeat":1,"arms":["solo-13-0.json","solo-13-1.json"]},{"seed":1014,"repeat":1,"arms":["solo-14-0.json","solo-14-1.json"]},{"seed":1015,"repeat":1,"arms":["solo-15-0.json","solo-15-1.json"]},{"seed":1016,"repeat":1,"arms":["solo-16-0.json","solo-16-1.json"]},{"seed":1017,"repeat":1,"arms":["solo-17-0.json","solo-17-1.json"]},{"seed":1018,"repeat":1,"arms":["solo-18-0.json","solo-18-1.json"]},{"seed":1019,"repeat":1,"arms":["solo-19-0.json","solo-19-1.json"]},{"seed":1020,"repeat":1,"arms":["solo-20-0.json","solo-20-1.json"]}],"matches":[{"matchup":"AI-B","seed":1000,"repeat":1,"swap":"SI-left","chunk":"matches-00.json","key":"0"},{"matchup":"AI-B","seed":1000,"repeat":1,"swap":"SI-right","chunk":"matches-00.json","key":"1"},{"matchup":"AI-BH","seed":1000,"repeat":1,"swap":"SI-left","chunk":"matches-00.json","key":"2"},{"matchup":"AI-BH","seed":1000,"repeat":1,"swap":"SI-right","chunk":"matches-00.json","key":"3"},{"matchup":"AI-B-frozen","seed":1000,"repeat":1,"swap":"SI-left","chunk":"matches-00.json","key":"4"},{"matchup":"AI-B-frozen","seed":1000,"repeat":1,"swap":"SI-right","chunk":"matches-00.json","key":"5"},{"matchup":"C4","seed":1000,"repeat":1,"swap":"SI-left","chunk":"matches-00.json","key":"6"},{"matchup":"C4","seed":1000,"repeat":1,"swap":"SI-right","chunk":"matches-00.json","key":"7"},{"matchup":"AI-B","seed":1001,"repeat":1,"swap":"SI-left","chunk":"matches-00.json","key":"8"},{"matchup":"AI-B","seed":1001,"repeat":1,"swap":"SI-right","chunk":"matches-00.json","key":"9"},{"matchup":"AI-BH","seed":1001,"repeat":1,"swap":"SI-left","chunk":"matches-01.json","key":"0"},{"matchup":"AI-BH","seed":1001,"repeat":1,"swap":"SI-right","chunk":"matches-01.json","key":"1"},{"matchup":"AI-B-frozen","seed":1001,"repeat":1,"swap":"SI-left","chunk":"matches-01.json","key":"2"},{"matchup":"AI-B-frozen","seed":1001,"repeat":1,"swap":"SI-right","chunk":"matches-01.json","key":"3"},{"matchup":"C4","seed":1001,"repeat":1,"swap":"SI-left","chunk":"matches-01.json","key":"4"},{"matchup":"C4","seed":1001,"repeat":1,"swap":"SI-right","chunk":"matches-01.json","key":"5"},{"matchup":"AI-B","seed":1002,"repeat":1,"swap":"SI-left","chunk":"matches-01.json","key":"6"},{"matchup":"AI-B","seed":1002,"repeat":1,"swap":"SI-right","chunk":"matches-01.json","key":"7"},{"matchup":"AI-BH","seed":1002,"repeat":1,"swap":"SI-left","chunk":"matches-01.json","key":"8"},{"matchup":"AI-BH","seed":1002,"repeat":1,"swap":"SI-right","chunk":"matches-01.json","key":"9"},{"matchup":"AI-B-frozen","seed":1002,"repeat":1,"swap":"SI-left","chunk":"matches-02.json","key":"0"},{"matchup":"AI-B-frozen","seed":1002,"repeat":1,"swap":"SI-right","chunk":"matches-02.json","key":"1"},{"matchup":"C4","seed":1002,"repeat":1,"swap":"SI-left","chunk":"matches-02.json","key":"2"},{"matchup":"C4","seed":1002,"repeat":1,"swap":"SI-right","chunk":"matches-02.json","key":"3"},{"matchup":"AI-B","seed":1003,"repeat":1,"swap":"SI-left","chunk":"matches-02.json","key":"4"},{"matchup":"AI-B","seed":1003,"repeat":1,"swap":"SI-right","chunk":"matches-02.json","key":"5"},{"matchup":"AI-BH","seed":1003,"repeat":1,"swap":"SI-left","chunk":"matches-02.json","key":"6"},{"matchup":"AI-BH","seed":1003,"repeat":1,"swap":"SI-right","chunk":"matches-02.json","key":"7"},{"matchup":"AI-B-frozen","seed":1003,"repeat":1,"swap":"SI-left","chunk":"matches-02.json","key":"8"},{"matchup":"AI-B-frozen","seed":1003,"repeat":1,"swap":"SI-right","chunk":"matches-02.json","key":"9"},{"matchup":"C4","seed":1003,"repeat":1,"swap":"SI-left","chunk":"matches-03.json","key":"0"},{"matchup":"C4","seed":1003,"repeat":1,"swap":"SI-right","chunk":"matches-03.json","key":"1"},{"matchup":"AI-B","seed":1004,"repeat":1,"swap":"SI-left","chunk":"matches-03.json","key":"2"},{"matchup":"AI-B","seed":1004,"repeat":1,"swap":"SI-right","chunk":"matches-03.json","key":"3"},{"matchup":"AI-BH","seed":1004,"repeat":1,"swap":"SI-left","chunk":"matches-03.json","key":"4"},{"matchup":"AI-BH","seed":1004,"repeat":1,"swap":"SI-right","chunk":"matches-03.json","key":"5"},{"matchup":"AI-B-frozen","seed":1004,"repeat":1,"swap":"SI-left","chunk":"matches-03.json","key":"6"},{"matchup":"AI-B-frozen","seed":1004,"repeat":1,"swap":"SI-right","chunk":"matches-03.json","key":"7"},{"matchup":"C4","seed":1004,"repeat":1,"swap":"SI-left","chunk":"matches-03.json","key":"8"},{"matchup":"C4","seed":1004,"repeat":1,"swap":"SI-right","chunk":"matches-03.json","key":"9"},{"matchup":"AI-B","seed":1005,"repeat":1,"swap":"SI-left","chunk":"matches-04.json","key":"0"},{"matchup":"AI-B","seed":1005,"repeat":1,"swap":"SI-right","chunk":"matches-04.json","key":"1"},{"matchup":"AI-BH","seed":1005,"repeat":1,"swap":"SI-left","chunk":"matches-04.json","key":"2"},{"matchup":"AI-BH","seed":1005,"repeat":1,"swap":"SI-right","chunk":"matches-04.json","key":"3"},{"matchup":"AI-B-frozen","seed":1005,"repeat":1,"swap":"SI-left","chunk":"matches-04.json","key":"4"},{"matchup":"AI-B-frozen","seed":1005,"repeat":1,"swap":"SI-right","chunk":"matches-04.json","key":"5"},{"matchup":"C4","seed":1005,"repeat":1,"swap":"SI-left","chunk":"matches-04.json","key":"6"},{"matchup":"C4","seed":1005,"repeat":1,"swap":"SI-right","chunk":"matches-04.json","key":"7"},{"matchup":"AI-B","seed":1006,"repeat":1,"swap":"SI-left","chunk":"matches-04.json","key":"8"},{"matchup":"AI-B","seed":1006,"repeat":1,"swap":"SI-right","chunk":"matches-04.json","key":"9"},{"matchup":"AI-BH","seed":1006,"repeat":1,"swap":"SI-left","chunk":"matches-05.json","key":"0"},{"matchup":"AI-BH","seed":1006,"repeat":1,"swap":"SI-right","chunk":"matches-05.json","key":"1"},{"matchup":"AI-B-frozen","seed":1006,"repeat":1,"swap":"SI-left","chunk":"matches-05.json","key":"2"},{"matchup":"AI-B-frozen","seed":1006,"repeat":1,"swap":"SI-right","chunk":"matches-05.json","key":"3"},{"matchup":"C4","seed":1006,"repeat":1,"swap":"SI-left","chunk":"matches-05.json","key":"4"},{"matchup":"C4","seed":1006,"repeat":1,"swap":"SI-right","chunk":"matches-05.json","key":"5"},{"matchup":"AI-B","seed":1007,"repeat":1,"swap":"SI-left","chunk":"matches-05.json","key":"6"},{"matchup":"AI-B","seed":1007,"repeat":1,"swap":"SI-right","chunk":"matches-05.json","key":"7"},{"matchup":"AI-BH","seed":1007,"repeat":1,"swap":"SI-left","chunk":"matches-05.json","key":"8"},{"matchup":"AI-BH","seed":1007,"repeat":1,"swap":"SI-right","chunk":"matches-05.json","key":"9"},{"matchup":"AI-B-frozen","seed":1007,"repeat":1,"swap":"SI-left","chunk":"matches-06.json","key":"0"},{"matchup":"AI-B-frozen","seed":1007,"repeat":1,"swap":"SI-right","chunk":"matches-06.json","key":"1"},{"matchup":"C4","seed":1007,"repeat":1,"swap":"SI-left","chunk":"matches-06.json","key":"2"},{"matchup":"C4","seed":1007,"repeat":1,"swap":"SI-right","chunk":"matches-06.json","key":"3"},{"matchup":"AI-B","seed":1008,"repeat":1,"swap":"SI-left","chunk":"matches-06.json","key":"4"},{"matchup":"AI-B","seed":1008,"repeat":1,"swap":"SI-right","chunk":"matches-06.json","key":"5"},{"matchup":"AI-BH","seed":1008,"repeat":1,"swap":"SI-left","chunk":"matches-06.json","key":"6"},{"matchup":"AI-BH","seed":1008,"repeat":1,"swap":"SI-right","chunk":"matches-06.json","key":"7"},{"matchup":"AI-B-frozen","seed":1008,"repeat":1,"swap":"SI-left","chunk":"matches-06.json","key":"8"},{"matchup":"AI-B-frozen","seed":1008,"repeat":1,"swap":"SI-right","chunk":"matches-06.json","key":"9"},{"matchup":"C4","seed":1008,"repeat":1,"swap":"SI-left","chunk":"matches-07.json","key":"0"},{"matchup":"C4","seed":1008,"repeat":1,"swap":"SI-right","chunk":"matches-07.json","key":"1"},{"matchup":"AI-B","seed":1009,"repeat":1,"swap":"SI-left","chunk":"matches-07.json","key":"2"},{"matchup":"AI-B","seed":1009,"repeat":1,"swap":"SI-right","chunk":"matches-07.json","key":"3"},{"matchup":"AI-BH","seed":1009,"repeat":1,"swap":"SI-left","chunk":"matches-07.json","key":"4"},{"matchup":"AI-BH","seed":1009,"repeat":1,"swap":"SI-right","chunk":"matches-07.json","key":"5"},{"matchup":"AI-B-frozen","seed":1009,"repeat":1,"swap":"SI-left","chunk":"matches-07.json","key":"6"},{"matchup":"AI-B-frozen","seed":1009,"repeat":1,"swap":"SI-right","chunk":"matches-07.json","key":"7"},{"matchup":"C4","seed":1009,"repeat":1,"swap":"SI-left","chunk":"matches-07.json","key":"8"},{"matchup":"C4","seed":1009,"repeat":1,"swap":"SI-right","chunk":"matches-07.json","key":"9"},{"matchup":"AI-B","seed":1010,"repeat":1,"swap":"SI-left","chunk":"matches-08.json","key":"0"},{"matchup":"AI-B","seed":1010,"repeat":1,"swap":"SI-right","chunk":"matches-08.json","key":"1"},{"matchup":"AI-BH","seed":1010,"repeat":1,"swap":"SI-left","chunk":"matches-08.json","key":"2"},{"matchup":"AI-BH","seed":1010,"repeat":1,"swap":"SI-right","chunk":"matches-08.json","key":"3"},{"matchup":"AI-B-frozen","seed":1010,"repeat":1,"swap":"SI-left","chunk":"matches-08.json","key":"4"},{"matchup":"AI-B-frozen","seed":1010,"repeat":1,"swap":"SI-right","chunk":"matches-08.json","key":"5"},{"matchup":"C4","seed":1010,"repeat":1,"swap":"SI-left","chunk":"matches-08.json","key":"6"},{"matchup":"C4","seed":1010,"repeat":1,"swap":"SI-right","chunk":"matches-08.json","key":"7"},{"matchup":"AI-B","seed":1011,"repeat":1,"swap":"SI-left","chunk":"matches-08.json","key":"8"},{"matchup":"AI-B","seed":1011,"repeat":1,"swap":"SI-right","chunk":"matches-08.json","key":"9"},{"matchup":"AI-BH","seed":1011,"repeat":1,"swap":"SI-left","chunk":"matches-09.json","key":"0"},{"matchup":"AI-BH","seed":1011,"repeat":1,"swap":"SI-right","chunk":"matches-09.json","key":"1"},{"matchup":"AI-B-frozen","seed":1011,"repeat":1,"swap":"SI-left","chunk":"matches-09.json","key":"2"},{"matchup":"AI-B-frozen","seed":1011,"repeat":1,"swap":"SI-right","chunk":"matches-09.json","key":"3"},{"matchup":"C4","seed":1011,"repeat":1,"swap":"SI-left","chunk":"matches-09.json","key":"4"},{"matchup":"C4","seed":1011,"repeat":1,"swap":"SI-right","chunk":"matches-09.json","key":"5"},{"matchup":"AI-B","seed":1012,"repeat":1,"swap":"SI-left","chunk":"matches-09.json","key":"6"},{"matchup":"AI-B","seed":1012,"repeat":1,"swap":"SI-right","chunk":"matches-09.json","key":"7"},{"matchup":"AI-BH","seed":1012,"repeat":1,"swap":"SI-left","chunk":"matches-09.json","key":"8"},{"matchup":"AI-BH","seed":1012,"repeat":1,"swap":"SI-right","chunk":"matches-09.json","key":"9"},{"matchup":"AI-B-frozen","seed":1012,"repeat":1,"swap":"SI-left","chunk":"matches-10.json","key":"0"},{"matchup":"AI-B-frozen","seed":1012,"repeat":1,"swap":"SI-right","chunk":"matches-10.json","key":"1"},{"matchup":"C4","seed":1012,"repeat":1,"swap":"SI-left","chunk":"matches-10.json","key":"2"},{"matchup":"C4","seed":1012,"repeat":1,"swap":"SI-right","chunk":"matches-10.json","key":"3"},{"matchup":"AI-B","seed":1013,"repeat":1,"swap":"SI-left","chunk":"matches-10.json","key":"4"},{"matchup":"AI-B","seed":1013,"repeat":1,"swap":"SI-right","chunk":"matches-10.json","key":"5"},{"matchup":"AI-BH","seed":1013,"repeat":1,"swap":"SI-left","chunk":"matches-10.json","key":"6"},{"matchup":"AI-BH","seed":1013,"repeat":1,"swap":"SI-right","chunk":"matches-10.json","key":"7"},{"matchup":"AI-B-frozen","seed":1013,"repeat":1,"swap":"SI-left","chunk":"matches-10.json","key":"8"},{"matchup":"AI-B-frozen","seed":1013,"repeat":1,"swap":"SI-right","chunk":"matches-10.json","key":"9"},{"matchup":"C4","seed":1013,"repeat":1,"swap":"SI-left","chunk":"matches-11.json","key":"0"},{"matchup":"C4","seed":1013,"repeat":1,"swap":"SI-right","chunk":"matches-11.json","key":"1"},{"matchup":"AI-B","seed":1014,"repeat":1,"swap":"SI-left","chunk":"matches-11.json","key":"2"},{"matchup":"AI-B","seed":1014,"repeat":1,"swap":"SI-right","chunk":"matches-11.json","key":"3"},{"matchup":"AI-BH","seed":1014,"repeat":1,"swap":"SI-left","chunk":"matches-11.json","key":"4"},{"matchup":"AI-BH","seed":1014,"repeat":1,"swap":"SI-right","chunk":"matches-11.json","key":"5"},{"matchup":"AI-B-frozen","seed":1014,"repeat":1,"swap":"SI-left","chunk":"matches-11.json","key":"6"},{"matchup":"AI-B-frozen","seed":1014,"repeat":1,"swap":"SI-right","chunk":"matches-11.json","key":"7"},{"matchup":"C4","seed":1014,"repeat":1,"swap":"SI-left","chunk":"matches-11.json","key":"8"},{"matchup":"C4","seed":1014,"repeat":1,"swap":"SI-right","chunk":"matches-11.json","key":"9"},{"matchup":"AI-B","seed":1015,"repeat":1,"swap":"SI-left","chunk":"matches-12.json","key":"0"},{"matchup":"AI-B","seed":1015,"repeat":1,"swap":"SI-right","chunk":"matches-12.json","key":"1"},{"matchup":"AI-BH","seed":1015,"repeat":1,"swap":"SI-left","chunk":"matches-12.json","key":"2"},{"matchup":"AI-BH","seed":1015,"repeat":1,"swap":"SI-right","chunk":"matches-12.json","key":"3"},{"matchup":"AI-B-frozen","seed":1015,"repeat":1,"swap":"SI-left","chunk":"matches-12.json","key":"4"},{"matchup":"AI-B-frozen","seed":1015,"repeat":1,"swap":"SI-right","chunk":"matches-12.json","key":"5"},{"matchup":"C4","seed":1015,"repeat":1,"swap":"SI-left","chunk":"matches-12.json","key":"6"},{"matchup":"C4","seed":1015,"repeat":1,"swap":"SI-right","chunk":"matches-12.json","key":"7"},{"matchup":"AI-B","seed":1016,"repeat":1,"swap":"SI-left","chunk":"matches-12.json","key":"8"},{"matchup":"AI-B","seed":1016,"repeat":1,"swap":"SI-right","chunk":"matches-12.json","key":"9"},{"matchup":"AI-BH","seed":1016,"repeat":1,"swap":"SI-left","chunk":"matches-13.json","key":"0"},{"matchup":"AI-BH","seed":1016,"repeat":1,"swap":"SI-right","chunk":"matches-13.json","key":"1"},{"matchup":"AI-B-frozen","seed":1016,"repeat":1,"swap":"SI-left","chunk":"matches-13.json","key":"2"},{"matchup":"AI-B-frozen","seed":1016,"repeat":1,"swap":"SI-right","chunk":"matches-13.json","key":"3"},{"matchup":"C4","seed":1016,"repeat":1,"swap":"SI-left","chunk":"matches-13.json","key":"4"},{"matchup":"C4","seed":1016,"repeat":1,"swap":"SI-right","chunk":"matches-13.json","key":"5"},{"matchup":"AI-B","seed":1017,"repeat":1,"swap":"SI-left","chunk":"matches-13.json","key":"6"},{"matchup":"AI-B","seed":1017,"repeat":1,"swap":"SI-right","chunk":"matches-13.json","key":"7"},{"matchup":"AI-BH","seed":1017,"repeat":1,"swap":"SI-left","chunk":"matches-13.json","key":"8"},{"matchup":"AI-BH","seed":1017,"repeat":1,"swap":"SI-right","chunk":"matches-13.json","key":"9"},{"matchup":"AI-B-frozen","seed":1017,"repeat":1,"swap":"SI-left","chunk":"matches-14.json","key":"0"},{"matchup":"AI-B-frozen","seed":1017,"repeat":1,"swap":"SI-right","chunk":"matches-14.json","key":"1"},{"matchup":"C4","seed":1017,"repeat":1,"swap":"SI-left","chunk":"matches-14.json","key":"2"},{"matchup":"C4","seed":1017,"repeat":1,"swap":"SI-right","chunk":"matches-14.json","key":"3"},{"matchup":"AI-B","seed":1018,"repeat":1,"swap":"SI-left","chunk":"matches-14.json","key":"4"},{"matchup":"AI-B","seed":1018,"repeat":1,"swap":"SI-right","chunk":"matches-14.json","key":"5"},{"matchup":"AI-BH","seed":1018,"repeat":1,"swap":"SI-left","chunk":"matches-14.json","key":"6"},{"matchup":"AI-BH","seed":1018,"repeat":1,"swap":"SI-right","chunk":"matches-14.json","key":"7"},{"matchup":"AI-B-frozen","seed":1018,"repeat":1,"swap":"SI-left","chunk":"matches-14.json","key":"8"},{"matchup":"AI-B-frozen","seed":1018,"repeat":1,"swap":"SI-right","chunk":"matches-14.json","key":"9"},{"matchup":"C4","seed":1018,"repeat":1,"swap":"SI-left","chunk":"matches-15.json","key":"0"},{"matchup":"C4","seed":1018,"repeat":1,"swap":"SI-right","chunk":"matches-15.json","key":"1"},{"matchup":"AI-B","seed":1019,"repeat":1,"swap":"SI-left","chunk":"matches-15.json","key":"2"},{"matchup":"AI-B","seed":1019,"repeat":1,"swap":"SI-right","chunk":"matches-15.json","key":"3"},{"matchup":"AI-BH","seed":1019,"repeat":1,"swap":"SI-left","chunk":"matches-15.json","key":"4"},{"matchup":"AI-BH","seed":1019,"repeat":1,"swap":"SI-right","chunk":"matches-15.json","key":"5"},{"matchup":"AI-B-frozen","seed":1019,"repeat":1,"swap":"SI-left","chunk":"matches-15.json","key":"6"},{"matchup":"AI-B-frozen","seed":1019,"repeat":1,"swap":"SI-right","chunk":"matches-15.json","key":"7"},{"matchup":"C4","seed":1019,"repeat":1,"swap":"SI-left","chunk":"matches-15.json","key":"8"},{"matchup":"C4","seed":1019,"repeat":1,"swap":"SI-right","chunk":"matches-15.json","key":"9"},{"matchup":"AI-B","seed":1000,"repeat":2,"swap":"SI-left","chunk":"matches-16.json","key":"0"},{"matchup":"AI-B","seed":1000,"repeat":2,"swap":"SI-right","chunk":"matches-16.json","key":"1"},{"matchup":"AI-BH","seed":1000,"repeat":2,"swap":"SI-left","chunk":"matches-16.json","key":"2"},{"matchup":"AI-BH","seed":1000,"repeat":2,"swap":"SI-right","chunk":"matches-16.json","key":"3"},{"matchup":"AI-B-frozen","seed":1000,"repeat":2,"swap":"SI-left","chunk":"matches-16.json","key":"4"},{"matchup":"AI-B-frozen","seed":1000,"repeat":2,"swap":"SI-right","chunk":"matches-16.json","key":"5"},{"matchup":"C4","seed":1000,"repeat":2,"swap":"SI-left","chunk":"matches-16.json","key":"6"},{"matchup":"C4","seed":1000,"repeat":2,"swap":"SI-right","chunk":"matches-16.json","key":"7"}]}</script>
+<script>
+"use strict";
+const ui = id => document.getElementById(id);
+const data = JSON.parse(ui("replays").textContent);
+const tickCount = 6000;
+let tick = 0;
+let panels = [];
+let request = 0;
+let playback = null;
+
+async function unpack(hex) {
+  const zipped = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < zipped.length; i++) {
+    zipped[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const replay = await new Response(stream).json();
+  replay.frames = atob(replay.frames);
+  replay.shades = replay.levels.map(level => {
+    const value = Math.round(level * 255);
+    return `rgb(${value}, ${value}, ${value})`;
+  });
+  replay.shades[255] = replay.shades[0];
+  replay.rallyAt = new Uint16Array(tickCount);
+  replay.rallies.forEach(([start, end], i) => {
+    replay.rallyAt.fill(i + 1, start, end == null ? tickCount : end + 1);
+  });
+  return replay;
+}
+
+function canvas(width, height, label, className) {
+  const node = document.createElement("canvas");
+  node.width = width;
+  node.height = height;
+  node.className = className;
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", label);
+  return node;
+}
+
+function makeStats(label, events) {
+  const hits = new Uint16Array(tickCount + 1);
+  const misses = new Uint16Array(tickCount + 1);
+  const box = document.createElement("section");
+  const stats = document.createElement("p");
+  const marker = document.createElement("span");
+  const caption = document.createElement("p");
+  caption.className = "muted";
+  caption.textContent = label + " · Rolling 500-tick hit rate (0–100%)";
+  const chart = document.createElement("div");
+  chart.className = "chart";
+  const plot = canvas(600, 92, caption.textContent, "plot");
+  const cursor = document.createElement("div");
+  cursor.className = "cursor";
+  chart.append(plot, cursor);
+  box.append(stats, marker, caption, chart);
+
+  const ctx = plot.getContext("2d");
+  const bottom = plot.height - 3;
+  const top = 3;
+  ctx.strokeStyle = "#415164";
+  ctx.beginPath();
+  for (const y of [top, (top + bottom) / 2, bottom]) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(plot.width, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#76ded1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let connected = false;
+  for (let i = 1; i <= tickCount; i++) {
+    hits[i] = hits[i - 1] + (events[i - 1] === "hit");
+    misses[i] = misses[i - 1] + (events[i - 1] === "miss");
+    const start = Math.max(0, i - 500);
+    const windowHits = hits[i] - hits[start];
+    const total = windowHits + misses[i] - misses[start];
+    if (total === 0) {
+      connected = false;
+      continue;
+    }
+    const x = (i - 1) * (plot.width - 1) / (tickCount - 1);
+    const y = bottom - (bottom - top) * windowHits / total;
+    if (!connected) ctx.moveTo(x, y);
+    ctx.lineTo(x, y);
+    connected = true;
+  }
+  ctx.stroke();
+
+  return {box, draw(i, action, stim) {
+    const event = events[i];
+    stats.textContent = `${label} · Action ${action} · Stim window ${stim} · Hits ${hits[i + 1]} · Misses ${misses[i + 1]}`;
+    marker.className = "marker " + event;
+    marker.textContent = "Event · " + event;
+    cursor.style.left = (100 * i / (tickCount - 1)) + "%";
+  }};
+}
+
+function makePanel(label, replay, match) {
+  const node = document.createElement("article");
+  const title = document.createElement("h2");
+  title.textContent = label;
+  const court = canvas(450, 200, "Logged 4 by 9 sheet", "court");
+  const ctx = court.getContext("2d");
+  const detail = document.createElement("p");
+  node.append(title, court, detail);
+
+  const sides = match ? ["left", "right"].map(side =>
+    match.swap === "SI-" + side ? side + " · SI" : side) : [label];
+  const stats = sides.map((side, index) => {
+    const events = match ? replay.events.map(([actor, event]) => actor === index ? event : "none")
+                         : replay.events;
+    return makeStats(side, events);
+  });
+  node.append(...stats.map(stat => stat.box));
+
+  return {node, draw(i, slot) {
+    const start = (i * 5 + slot) * 36;
+    for (let pixel = 0; pixel < 36; pixel++) {
+      const code = replay.frames.charCodeAt(start + pixel);
+      ctx.fillStyle = replay.shades[code];
+      ctx.fillRect((pixel % 9) * 50 + 1, Math.floor(pixel / 9) * 50 + 1, 48, 48);
+    }
+    const rally = "Rally " + (replay.rallyAt[i] || "—");
+    if (match) {
+      const [left, right] = replay.score[i];
+      detail.textContent = `Score · left ${left} – right ${right} · ${rally}`;
+      const [leftStim, rightStim] = replay.stim[i];
+      stats[0].draw(i, replay.L_act[i], leftStim);
+      stats[1].draw(i, replay.R_act[i], rightStim);
+    } else {
+      detail.textContent = rally;
+      stats[0].draw(i, replay.action[i], replay.stim[i]);
+    }
+  }};
+}
+
+function pause() {
+  clearInterval(playback);
+  playback = null;
+  ui("play").disabled = panels.length === 0;
+}
+
+function draw() {
+  ui("seek").value = ui("tick").value = tick;
+  const slot = Number(ui("slot").value);
+  panels.forEach(panel => panel.draw(tick, slot));
+}
+
+function move(position) {
+  tick = Math.max(0, Math.min(tickCount - 1, Math.trunc(position)));
+  draw();
+}
+
+function pickerLabel(item) {
+  const session = `Seed ${item.seed} · Repeat ${item.repeat}`;
+  return item.arms ? session : `${item.matchup} · ${session} · ${item.swap}`;
+}
+
+async function load() {
+  const id = ++request;
+  panels = [];
+  pause();
+  ui("panels").replaceChildren();
+  const isSolo = ui("mode").value === "solo";
+  const item = data[ui("mode").value][Number(ui("picker").value)];
+  ui("note").hidden = !isSolo;
+  ui("panels").classList.toggle("single", !isSolo);
+  ui("status").textContent = "Loading replay…";
+  try {
+    const chunkCache = load.cache || (load.cache = new Map());
+    async function fetchChunk(name) {
+      if (!chunkCache.has(name)) {
+        const res = await fetch("./chunks/" + name);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        chunkCache.set(name, await res.json());
+      }
+      return chunkCache.get(name);
+    }
+    let entries;
+    if (isSolo) {
+      const parts = await Promise.all(item.arms.map(fetchChunk));
+      entries = parts.flatMap(Object.entries);
+    } else {
+      entries = [[item.matchup, (await fetchChunk(item.chunk))[item.key]]];
+    }
+    const loaded = await Promise.all(entries.map(async ([label, hex]) =>
+      makePanel(label, await unpack(hex), isSolo ? null : item)));
+    if (id !== request) return;
+    panels = loaded;
+    ui("panels").append(...panels.map(panel => panel.node));
+    ui("status").textContent = "";
+    ui("play").disabled = false;
+    move(0);
+  } catch (error) {
+    if (id === request) ui("status").textContent = "Cannot open replay · " + error.message;
+  }
+}
+
+function pickPool() {
+  const mode = ui("mode").value;
+  ui("picker-label").textContent = mode === "solo" ? "Session" : "Match";
+  ui("picker").replaceChildren(...data[mode].map((item, i) => new Option(pickerLabel(item), i)));
+  load();
+}
+
+function play() {
+  if (panels.length === 0 || playback !== null) return;
+  if (tick === tickCount - 1) move(0);
+  ui("play").disabled = true;
+  playback = setInterval(() => {
+    move(tick + 1);
+    if (tick === tickCount - 1) pause();
+  }, 1000 / Number(ui("speed").value));
+}
+
+function jump(position) {
+  pause();
+  move(position);
+}
+
+ui("mode").onchange = pickPool;
+ui("picker").onchange = load;
+ui("slot").onchange = draw;
+ui("play").onclick = play;
+ui("pause").onclick = pause;
+ui("back").onclick = () => jump(tick - 1);
+ui("next").onclick = () => jump(tick + 1);
+ui("tick").onchange = () => jump(ui("tick").valueAsNumber || 0);
+ui("seek").oninput = () => jump(Number(ui("seek").value));
+ui("speed").onchange = () => {
+  if (playback !== null) {
+    pause();
+    play();
+  }
+};
+pickPool();
+</script>
+</html>
