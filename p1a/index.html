@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pong S0 visual replay</title>
+<style>
+:root { color-scheme: dark; background:#101619; color:#edf4f1; font:16px system-ui,sans-serif; }
+body { margin:0 auto; max-width:1000px; padding:24px; }
+h1 { margin:0 0 18px; font-size:clamp(1.65rem,4vw,2.5rem); }
+h2 { margin:0 0 10px; font-size:1.15rem; }
+.controls { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px; }
+label { display:grid; gap:5px; }
+button, input, select { font:inherit; color:inherit; background:#202d31; border:1px solid #60817a; border-radius:5px; padding:6px 9px; }
+button { cursor:pointer; } button:disabled { opacity:.55; cursor:default; }
+input[type=number] { width:6ch; }
+input[type=range] { display:block; width:100%; box-sizing:border-box; padding:0; margin:0 0 18px; }
+.panels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+article { padding:clamp(8px,2vw,16px); background:#182428; border:1px solid #34514b; border-radius:8px; }
+.sheet { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:clamp(2px,.5vw,5px); }
+.cell { aspect-ratio:1; border-radius:2px; background:#101619; border:1px solid #30433f; }
+.cell:nth-child(9n+1) { outline:1px solid #7b9b92; }
+.stats { margin-bottom:0; line-height:1.5; }
+.note { color:#c1d4ce; line-height:1.5; }
+</style>
+</head>
+<body>
+<h1>Pong S0 visual replay</h1>
+<div class="controls">
+<label>Seed / repeat <select id="pair"></select></label>
+<label>Control <select id="control"></select></label>
+<button id="play" type="button">Play</button>
+<button id="back" type="button" aria-label="Previous tick">−1 tick</button>
+<button id="next" type="button" aria-label="Next tick">+1 tick</button>
+<label>Speed <select id="speed"><option value=".25">0.25×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+<label>Tick <input id="tick" type="number" min="0" max="5999" value="0"></label>
+<label>Slot <select id="slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
+</div>
+<input id="seek" type="range" aria-label="Replay position in ticks" min="0" max="5999" value="0">
+<p id="status" role="status"></p>
+<div class="panels">
+<article><h2 id="name0">P</h2><div class="sheet" id="sheet0" role="img" aria-label="P board"></div><p class="stats" id="stats0"></p></article>
+<article><h2 id="name1">Control</h2><div class="sheet" id="sheet1" role="img" aria-label="Control board"></div><p class="stats" id="stats1"></p></article>
+</div>
+<p class="note">Each arm runs its own paddle and ball trajectory. Both panels use the same clock. The outlined first column is the paddle column.</p>
+<script type="application/json" id="payload">{"1001/1":{"chunk":"pair-00.json","arms":["C1","C4"]},"1001/2":{"chunk":"pair-01.json","arms":["C1"]},"1002/1":{"chunk":"pair-02.json","arms":["C1","C4"]},"1003/1":{"chunk":"pair-03.json","arms":["C1","C4"]},"1004/1":{"chunk":"pair-04.json","arms":["C1","C4"]},"1005/1":{"chunk":"pair-05.json","arms":["C1","C4"]},"1006/1":{"chunk":"pair-06.json","arms":["C1","C4"]},"1007/1":{"chunk":"pair-07.json","arms":["C1","C4"]},"1008/1":{"chunk":"pair-08.json","arms":["C1","C4"]},"1009/1":{"chunk":"pair-09.json","arms":["C1","C4"]},"1010/1":{"chunk":"pair-10.json","arms":["C1","C4"]},"1011/1":{"chunk":"pair-11.json","arms":["C1","C4"]},"1012/1":{"chunk":"pair-12.json","arms":["C1","C4"]},"1013/1":{"chunk":"pair-13.json","arms":["C1","C4"]},"1014/1":{"chunk":"pair-14.json","arms":["C1","C4"]},"1015/1":{"chunk":"pair-15.json","arms":["C1","C4"]},"1016/1":{"chunk":"pair-16.json","arms":["C1","C4"]},"1017/1":{"chunk":"pair-17.json","arms":["C1","C4"]},"1018/1":{"chunk":"pair-18.json","arms":["C1","C4"]},"1019/1":{"chunk":"pair-19.json","arms":["C1","C4"]},"1020/1":{"chunk":"pair-20.json","arms":["C1","C4"]}}</script>
+<script>
+"use strict";
+const ui = id => document.getElementById(id);
+const pairs = JSON.parse(ui("payload").textContent);
+const cells = [0,1].map(i => Array.from({length:36}, () => {
+  const node = document.createElement("div");
+  node.className = "cell";
+  ui("sheet" + i).append(node);
+  return node;
+}));
+const shades = ["#101619", "#47746c", "#69a797", "#a5f0d5"];
+const actions = ["UP", "Stay", "DOWN"];
+const events = {"-":"None", H:"Hit", M:"Miss"};
+const stimuli = {"-":"Play", H:"Hit feedback", M:"Miss feedback", B:"Blank feedback"};
+const labels = {C1:"C1", C4:"C4"};
+const tickCount = 6000;
+const slotCount = 5;
+let cursor = 0, view = [], request = 0, playback = 0;
+let lastTime = 0, fraction = 0;
+for (const id of Object.keys(pairs)) ui("pair").add(new Option(id, id));
+async function decode(input) {
+  const zipped = Uint8Array.from(atob(input.frames), c => c.charCodeAt(0));
+  const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const frames = new Uint8Array(await new Response(stream).arrayBuffer());
+  const hits = new Uint16Array(tickCount + 1);
+  const contacts = new Uint16Array(tickCount + 1);
+  for (let i = 0; i < tickCount; i++) {
+    hits[i+1] = hits[i] + Number(input.events[i] === "H");
+    contacts[i+1] = contacts[i] + Number(input.events[i] !== "-");
+  }
+  return {input, frames, hits, contacts};
+}
+function pause() {
+  cancelAnimationFrame(playback);
+  playback = 0;
+  ui("play").textContent = "Play";
+}
+function render() {
+  const tick = Math.floor(cursor / slotCount);
+  const slot = cursor % slotCount;
+  ui("tick").value = ui("seek").value = tick;
+  ui("slot").value = slot;
+  view.forEach(({input, frames, hits, contacts}, p) => {
+    cells[p].forEach((cell, i) => {
+      const byte = frames[cursor * 36 + i];
+      cell.style.background = shades[byte === 255 ? 0 : byte];
+    });
+    const through = slot === slotCount - 1 ? tick + 1 : tick;
+    const total = contacts[through];
+    const rate = total ? (100 * hits[through] / total).toFixed(1) + "%" : "—";
+    const event = slot === slotCount - 1 ? events[input.events[tick]] : "—";
+    const action = slot === slotCount - 1 ? actions[Number(input.actions[tick])] : "—";
+    ui("stats" + p).textContent = stimuli[input.stim[tick]] + " · Action " + action +
+      " · Event " + event + " · Hit rate " + rate;
+  });
+}
+async function load() {
+  pause();
+  const id = ++request;
+  ui("play").disabled = true;
+  ui("status").textContent = "Loading replay…";
+  const meta = pairs[ui("pair").value];
+  const prior = ui("control").value;
+  ui("control").replaceChildren();
+  for (const arm of ["C1", "C4"]) if (meta.arms.includes(arm)) ui("control").add(new Option(labels[arm], arm));
+  if (meta.arms.includes(prior)) ui("control").value = prior;
+  const arm = ui("control").value;
+  try {
+    const chunkCache = load.cache || (load.cache = new Map());
+    if (!chunkCache.has(meta.chunk)) {
+      const res = await fetch("./chunks/" + meta.chunk);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      chunkCache.set(meta.chunk, await res.json());
+    }
+    const pair = chunkCache.get(meta.chunk);
+    const decoded = await Promise.all([decode(pair.P), decode(pair[arm])]);
+    if (id !== request) return;
+    view = decoded;
+    ui("name1").textContent = labels[arm];
+    ui("sheet1").setAttribute("aria-label", arm + " board");
+    ui("status").textContent = "";
+    ui("play").disabled = false;
+    render();
+  } catch (error) {
+    if (id === request) ui("status").textContent = "Replay could not load: " + error.message;
+  }
+}
+function move(position) {
+  cursor = Math.max(0, Math.min(tickCount * slotCount - 1, position));
+  render();
+}
+function animate(now) {
+  fraction += (now - lastTime) * 0.1 * Number(ui("speed").value);
+  lastTime = now;
+  const step = Math.floor(fraction);
+  fraction -= step;
+  if (step) move(cursor + step);
+  if (cursor === tickCount * slotCount - 1) pause();
+  else playback = requestAnimationFrame(animate);
+}
+ui("play").onclick = () => {
+  if (playback) return pause();
+  if (cursor === tickCount * slotCount - 1) move(0);
+  lastTime = performance.now();
+  fraction = 0;
+  ui("play").textContent = "Pause";
+  playback = requestAnimationFrame(animate);
+};
+ui("back").onclick = () => { pause(); move(cursor - slotCount); };
+ui("next").onclick = () => { pause(); move(cursor + slotCount); };
+ui("seek").oninput = () => { pause(); move(Number(ui("seek").value) * slotCount); };
+ui("tick").onchange = () => { pause(); move(Math.floor(Number(ui("tick").value)) * slotCount); };
+ui("slot").onchange = () => { pause(); move(Math.floor(cursor / slotCount) * slotCount + Number(ui("slot").value)); };
+ui("control").onchange = load;
+ui("pair").onchange = () => { cursor = 0; load(); };
+load();
+</script>
+</body>
+</html>
