@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P1-C Pong replay</title>
+<style>
+:root{color-scheme:dark;background:#10191c;color:#eaf4f3;font:16px/1.5 system-ui,sans-serif}
+body{margin:0;padding:clamp(1rem,4vw,3rem)}
+main{max-width:60rem;margin:auto}h1{margin:0 0 1rem;font-size:clamp(1.5rem,4vw,2.5rem)}
+.controls,.scoreline,.status,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1.1rem}
+.controls{margin:1rem 0}button,select,input{font:inherit;color:inherit;background:#213238;border:1px solid #637b81;border-radius:.35rem;padding:.35rem .6rem}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #71e8c8}
+#tick{width:7ch}#score{font-size:1.6rem;font-variant-numeric:tabular-nums}#status{min-height:1.6em}
+canvas{width:100%;height:auto;display:block;background:#162329;border:1px solid #354b50;border-radius:.35rem}
+#court{image-rendering:pixelated}h2{font-size:1rem;margin:1.2rem 0 .4rem}
+.left{color:#71e8c8}.right{color:#ffcb82}#event{font-weight:660}.meta{color:#b5c9cc}
+select{max-width:100%} .scoreline{justify-content:space-between;margin:.5rem 0}
+</style>
+<main>
+<h1>P1-C Pong replay</h1>
+<label for="match">Match</label> <select id="match"></select>
+<div class="scoreline"><span class="left" id="left"></span><strong id="score"></strong><span class="right" id="right"></span></div>
+<canvas id="court" width="720" height="320" aria-label="Logged 4 by 9 shared court"></canvas>
+<div class="controls">
+<button id="play" type="button">Play</button>
+<button type="button" id="prev">Back one tick</button>
+<button type="button" id="next">Forward one tick</button>
+<label>Speed <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+<label>Tick <input type="number" id="tick" min="0" max="5999" value="0"></label>
+<label>Slot <select id="slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
+</div>
+<div class="status"><span id="event"></span><span id="feedback" class="meta"></span><span id="status" role="status" class="meta"></span></div>
+<h2>Rolling hit rate over 500 ticks</h2>
+<div class="legend"><span id="left-rate" class="left"></span><span id="right-rate" class="right"></span></div>
+<canvas id="chart" width="960" height="144" aria-label="Rolling left and right hit rate"></canvas>
+</main>
+<script type="application/json" id="matches">[{"name":"AI-B-1000-SI-left-1","label":"SI vs AI-B \u00b7 1000 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"0"},{"name":"AI-B-1000-SI-right-1","label":"SI vs AI-B \u00b7 1000 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"1"},{"name":"AI-BH-1000-SI-left-1","label":"SI vs AI-BH \u00b7 1000 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"2"},{"name":"AI-BH-1000-SI-right-1","label":"SI vs AI-BH \u00b7 1000 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"3"},{"name":"AI-B-frozen-1000-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1000 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"4"},{"name":"AI-B-frozen-1000-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1000 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"5"},{"name":"C4-1000-SI-left-1","label":"SI vs C4 \u00b7 1000 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"6"},{"name":"C4-1000-SI-right-1","label":"SI vs C4 \u00b7 1000 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"7"},{"name":"AI-B-1001-SI-left-1","label":"SI vs AI-B \u00b7 1001 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"8"},{"name":"AI-B-1001-SI-right-1","label":"SI vs AI-B \u00b7 1001 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"9"},{"name":"AI-BH-1001-SI-left-1","label":"SI vs AI-BH \u00b7 1001 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"10"},{"name":"AI-BH-1001-SI-right-1","label":"SI vs AI-BH \u00b7 1001 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"11"},{"name":"AI-B-frozen-1001-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1001 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"12"},{"name":"AI-B-frozen-1001-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1001 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"13"},{"name":"C4-1001-SI-left-1","label":"SI vs C4 \u00b7 1001 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"14"},{"name":"C4-1001-SI-right-1","label":"SI vs C4 \u00b7 1001 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"15"},{"name":"AI-B-1002-SI-left-1","label":"SI vs AI-B \u00b7 1002 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"16"},{"name":"AI-B-1002-SI-right-1","label":"SI vs AI-B \u00b7 1002 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"17"},{"name":"AI-BH-1002-SI-left-1","label":"SI vs AI-BH \u00b7 1002 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"18"},{"name":"AI-BH-1002-SI-right-1","label":"SI vs AI-BH \u00b7 1002 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"19"},{"name":"AI-B-frozen-1002-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1002 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"20"},{"name":"AI-B-frozen-1002-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1002 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"21"},{"name":"C4-1002-SI-left-1","label":"SI vs C4 \u00b7 1002 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"22"},{"name":"C4-1002-SI-right-1","label":"SI vs C4 \u00b7 1002 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"23"},{"name":"AI-B-1003-SI-left-1","label":"SI vs AI-B \u00b7 1003 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"24"},{"name":"AI-B-1003-SI-right-1","label":"SI vs AI-B \u00b7 1003 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"25"},{"name":"AI-BH-1003-SI-left-1","label":"SI vs AI-BH \u00b7 1003 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"26"},{"name":"AI-BH-1003-SI-right-1","label":"SI vs AI-BH \u00b7 1003 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"27"},{"name":"AI-B-frozen-1003-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1003 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"28"},{"name":"AI-B-frozen-1003-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1003 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"29"},{"name":"C4-1003-SI-left-1","label":"SI vs C4 \u00b7 1003 \u00b7 SI-left","swap":"SI-left","chunk":"matches-00.json","key":"30"},{"name":"C4-1003-SI-right-1","label":"SI vs C4 \u00b7 1003 \u00b7 SI-right","swap":"SI-right","chunk":"matches-00.json","key":"31"},{"name":"AI-B-1004-SI-left-1","label":"SI vs AI-B \u00b7 1004 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"0"},{"name":"AI-B-1004-SI-right-1","label":"SI vs AI-B \u00b7 1004 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"1"},{"name":"AI-BH-1004-SI-left-1","label":"SI vs AI-BH \u00b7 1004 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"2"},{"name":"AI-BH-1004-SI-right-1","label":"SI vs AI-BH \u00b7 1004 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"3"},{"name":"AI-B-frozen-1004-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1004 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"4"},{"name":"AI-B-frozen-1004-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1004 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"5"},{"name":"C4-1004-SI-left-1","label":"SI vs C4 \u00b7 1004 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"6"},{"name":"C4-1004-SI-right-1","label":"SI vs C4 \u00b7 1004 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"7"},{"name":"AI-B-1005-SI-left-1","label":"SI vs AI-B \u00b7 1005 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"8"},{"name":"AI-B-1005-SI-right-1","label":"SI vs AI-B \u00b7 1005 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"9"},{"name":"AI-BH-1005-SI-left-1","label":"SI vs AI-BH \u00b7 1005 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"10"},{"name":"AI-BH-1005-SI-right-1","label":"SI vs AI-BH \u00b7 1005 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"11"},{"name":"AI-B-frozen-1005-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1005 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"12"},{"name":"AI-B-frozen-1005-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1005 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"13"},{"name":"C4-1005-SI-left-1","label":"SI vs C4 \u00b7 1005 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"14"},{"name":"C4-1005-SI-right-1","label":"SI vs C4 \u00b7 1005 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"15"},{"name":"AI-B-1006-SI-left-1","label":"SI vs AI-B \u00b7 1006 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"16"},{"name":"AI-B-1006-SI-right-1","label":"SI vs AI-B \u00b7 1006 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"17"},{"name":"AI-BH-1006-SI-left-1","label":"SI vs AI-BH \u00b7 1006 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"18"},{"name":"AI-BH-1006-SI-right-1","label":"SI vs AI-BH \u00b7 1006 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"19"},{"name":"AI-B-frozen-1006-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1006 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"20"},{"name":"AI-B-frozen-1006-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1006 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"21"},{"name":"C4-1006-SI-left-1","label":"SI vs C4 \u00b7 1006 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"22"},{"name":"C4-1006-SI-right-1","label":"SI vs C4 \u00b7 1006 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"23"},{"name":"AI-B-1007-SI-left-1","label":"SI vs AI-B \u00b7 1007 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"24"},{"name":"AI-B-1007-SI-right-1","label":"SI vs AI-B \u00b7 1007 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"25"},{"name":"AI-BH-1007-SI-left-1","label":"SI vs AI-BH \u00b7 1007 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"26"},{"name":"AI-BH-1007-SI-right-1","label":"SI vs AI-BH \u00b7 1007 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"27"},{"name":"AI-B-frozen-1007-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1007 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"28"},{"name":"AI-B-frozen-1007-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1007 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"29"},{"name":"C4-1007-SI-left-1","label":"SI vs C4 \u00b7 1007 \u00b7 SI-left","swap":"SI-left","chunk":"matches-01.json","key":"30"},{"name":"C4-1007-SI-right-1","label":"SI vs C4 \u00b7 1007 \u00b7 SI-right","swap":"SI-right","chunk":"matches-01.json","key":"31"},{"name":"AI-B-1008-SI-left-1","label":"SI vs AI-B \u00b7 1008 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"0"},{"name":"AI-B-1008-SI-right-1","label":"SI vs AI-B \u00b7 1008 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"1"},{"name":"AI-BH-1008-SI-left-1","label":"SI vs AI-BH \u00b7 1008 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"2"},{"name":"AI-BH-1008-SI-right-1","label":"SI vs AI-BH \u00b7 1008 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"3"},{"name":"AI-B-frozen-1008-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1008 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"4"},{"name":"AI-B-frozen-1008-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1008 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"5"},{"name":"C4-1008-SI-left-1","label":"SI vs C4 \u00b7 1008 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"6"},{"name":"C4-1008-SI-right-1","label":"SI vs C4 \u00b7 1008 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"7"},{"name":"AI-B-1009-SI-left-1","label":"SI vs AI-B \u00b7 1009 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"8"},{"name":"AI-B-1009-SI-right-1","label":"SI vs AI-B \u00b7 1009 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"9"},{"name":"AI-BH-1009-SI-left-1","label":"SI vs AI-BH \u00b7 1009 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"10"},{"name":"AI-BH-1009-SI-right-1","label":"SI vs AI-BH \u00b7 1009 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"11"},{"name":"AI-B-frozen-1009-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1009 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"12"},{"name":"AI-B-frozen-1009-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1009 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"13"},{"name":"C4-1009-SI-left-1","label":"SI vs C4 \u00b7 1009 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"14"},{"name":"C4-1009-SI-right-1","label":"SI vs C4 \u00b7 1009 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"15"},{"name":"AI-B-1010-SI-left-1","label":"SI vs AI-B \u00b7 1010 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"16"},{"name":"AI-B-1010-SI-right-1","label":"SI vs AI-B \u00b7 1010 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"17"},{"name":"AI-BH-1010-SI-left-1","label":"SI vs AI-BH \u00b7 1010 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"18"},{"name":"AI-BH-1010-SI-right-1","label":"SI vs AI-BH \u00b7 1010 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"19"},{"name":"AI-B-frozen-1010-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1010 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"20"},{"name":"AI-B-frozen-1010-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1010 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"21"},{"name":"C4-1010-SI-left-1","label":"SI vs C4 \u00b7 1010 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"22"},{"name":"C4-1010-SI-right-1","label":"SI vs C4 \u00b7 1010 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"23"},{"name":"AI-B-1011-SI-left-1","label":"SI vs AI-B \u00b7 1011 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"24"},{"name":"AI-B-1011-SI-right-1","label":"SI vs AI-B \u00b7 1011 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"25"},{"name":"AI-BH-1011-SI-left-1","label":"SI vs AI-BH \u00b7 1011 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"26"},{"name":"AI-BH-1011-SI-right-1","label":"SI vs AI-BH \u00b7 1011 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"27"},{"name":"AI-B-frozen-1011-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1011 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"28"},{"name":"AI-B-frozen-1011-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1011 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"29"},{"name":"C4-1011-SI-left-1","label":"SI vs C4 \u00b7 1011 \u00b7 SI-left","swap":"SI-left","chunk":"matches-02.json","key":"30"},{"name":"C4-1011-SI-right-1","label":"SI vs C4 \u00b7 1011 \u00b7 SI-right","swap":"SI-right","chunk":"matches-02.json","key":"31"},{"name":"AI-B-1012-SI-left-1","label":"SI vs AI-B \u00b7 1012 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"0"},{"name":"AI-B-1012-SI-right-1","label":"SI vs AI-B \u00b7 1012 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"1"},{"name":"AI-BH-1012-SI-left-1","label":"SI vs AI-BH \u00b7 1012 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"2"},{"name":"AI-BH-1012-SI-right-1","label":"SI vs AI-BH \u00b7 1012 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"3"},{"name":"AI-B-frozen-1012-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1012 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"4"},{"name":"AI-B-frozen-1012-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1012 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"5"},{"name":"C4-1012-SI-left-1","label":"SI vs C4 \u00b7 1012 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"6"},{"name":"C4-1012-SI-right-1","label":"SI vs C4 \u00b7 1012 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"7"},{"name":"AI-B-1013-SI-left-1","label":"SI vs AI-B \u00b7 1013 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"8"},{"name":"AI-B-1013-SI-right-1","label":"SI vs AI-B \u00b7 1013 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"9"},{"name":"AI-BH-1013-SI-left-1","label":"SI vs AI-BH \u00b7 1013 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"10"},{"name":"AI-BH-1013-SI-right-1","label":"SI vs AI-BH \u00b7 1013 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"11"},{"name":"AI-B-frozen-1013-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1013 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"12"},{"name":"AI-B-frozen-1013-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1013 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"13"},{"name":"C4-1013-SI-left-1","label":"SI vs C4 \u00b7 1013 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"14"},{"name":"C4-1013-SI-right-1","label":"SI vs C4 \u00b7 1013 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"15"},{"name":"AI-B-1014-SI-left-1","label":"SI vs AI-B \u00b7 1014 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"16"},{"name":"AI-B-1014-SI-right-1","label":"SI vs AI-B \u00b7 1014 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"17"},{"name":"AI-BH-1014-SI-left-1","label":"SI vs AI-BH \u00b7 1014 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"18"},{"name":"AI-BH-1014-SI-right-1","label":"SI vs AI-BH \u00b7 1014 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"19"},{"name":"AI-B-frozen-1014-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1014 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"20"},{"name":"AI-B-frozen-1014-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1014 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"21"},{"name":"C4-1014-SI-left-1","label":"SI vs C4 \u00b7 1014 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"22"},{"name":"C4-1014-SI-right-1","label":"SI vs C4 \u00b7 1014 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"23"},{"name":"AI-B-1015-SI-left-1","label":"SI vs AI-B \u00b7 1015 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"24"},{"name":"AI-B-1015-SI-right-1","label":"SI vs AI-B \u00b7 1015 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"25"},{"name":"AI-BH-1015-SI-left-1","label":"SI vs AI-BH \u00b7 1015 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"26"},{"name":"AI-BH-1015-SI-right-1","label":"SI vs AI-BH \u00b7 1015 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"27"},{"name":"AI-B-frozen-1015-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1015 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"28"},{"name":"AI-B-frozen-1015-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1015 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"29"},{"name":"C4-1015-SI-left-1","label":"SI vs C4 \u00b7 1015 \u00b7 SI-left","swap":"SI-left","chunk":"matches-03.json","key":"30"},{"name":"C4-1015-SI-right-1","label":"SI vs C4 \u00b7 1015 \u00b7 SI-right","swap":"SI-right","chunk":"matches-03.json","key":"31"},{"name":"AI-B-1016-SI-left-1","label":"SI vs AI-B \u00b7 1016 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"0"},{"name":"AI-B-1016-SI-right-1","label":"SI vs AI-B \u00b7 1016 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"1"},{"name":"AI-BH-1016-SI-left-1","label":"SI vs AI-BH \u00b7 1016 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"2"},{"name":"AI-BH-1016-SI-right-1","label":"SI vs AI-BH \u00b7 1016 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"3"},{"name":"AI-B-frozen-1016-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1016 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"4"},{"name":"AI-B-frozen-1016-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1016 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"5"},{"name":"C4-1016-SI-left-1","label":"SI vs C4 \u00b7 1016 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"6"},{"name":"C4-1016-SI-right-1","label":"SI vs C4 \u00b7 1016 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"7"},{"name":"AI-B-1017-SI-left-1","label":"SI vs AI-B \u00b7 1017 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"8"},{"name":"AI-B-1017-SI-right-1","label":"SI vs AI-B \u00b7 1017 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"9"},{"name":"AI-BH-1017-SI-left-1","label":"SI vs AI-BH \u00b7 1017 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"10"},{"name":"AI-BH-1017-SI-right-1","label":"SI vs AI-BH \u00b7 1017 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"11"},{"name":"AI-B-frozen-1017-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1017 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"12"},{"name":"AI-B-frozen-1017-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1017 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"13"},{"name":"C4-1017-SI-left-1","label":"SI vs C4 \u00b7 1017 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"14"},{"name":"C4-1017-SI-right-1","label":"SI vs C4 \u00b7 1017 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"15"},{"name":"AI-B-1018-SI-left-1","label":"SI vs AI-B \u00b7 1018 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"16"},{"name":"AI-B-1018-SI-right-1","label":"SI vs AI-B \u00b7 1018 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"17"},{"name":"AI-BH-1018-SI-left-1","label":"SI vs AI-BH \u00b7 1018 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"18"},{"name":"AI-BH-1018-SI-right-1","label":"SI vs AI-BH \u00b7 1018 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"19"},{"name":"AI-B-frozen-1018-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1018 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"20"},{"name":"AI-B-frozen-1018-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1018 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"21"},{"name":"C4-1018-SI-left-1","label":"SI vs C4 \u00b7 1018 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"22"},{"name":"C4-1018-SI-right-1","label":"SI vs C4 \u00b7 1018 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"23"},{"name":"AI-B-1019-SI-left-1","label":"SI vs AI-B \u00b7 1019 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"24"},{"name":"AI-B-1019-SI-right-1","label":"SI vs AI-B \u00b7 1019 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"25"},{"name":"AI-BH-1019-SI-left-1","label":"SI vs AI-BH \u00b7 1019 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"26"},{"name":"AI-BH-1019-SI-right-1","label":"SI vs AI-BH \u00b7 1019 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"27"},{"name":"AI-B-frozen-1019-SI-left-1","label":"SI-frozen vs AI-B-frozen \u00b7 1019 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"28"},{"name":"AI-B-frozen-1019-SI-right-1","label":"SI-frozen vs AI-B-frozen \u00b7 1019 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"29"},{"name":"C4-1019-SI-left-1","label":"SI vs C4 \u00b7 1019 \u00b7 SI-left","swap":"SI-left","chunk":"matches-04.json","key":"30"},{"name":"C4-1019-SI-right-1","label":"SI vs C4 \u00b7 1019 \u00b7 SI-right","swap":"SI-right","chunk":"matches-04.json","key":"31"}]</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const catalog = JSON.parse($("matches").textContent);
+const court = $("court").getContext("2d");
+const chart = $("chart").getContext("2d");
+const colors = ["#71e8c8", "#ffcb82"];
+const actions = {"-1":"up", "0":"stay", "1":"down"};
+let replay = null, index = 0, timer = null, loadNumber = 0;
+
+for (const entry of catalog) {
+  $("match").append(new Option(entry.label, entry.name));
+}
+
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "Play";
+}
+
+function rolling(events, side) {
+  const result = [];
+  let hits = 0, contacts = 0;
+  for (let i = 0; i < events.length; i++) {
+    const current = events[i], old = events[i - 500];
+    if (current[0] === side) {
+      contacts++;
+      hits += Number(current[1] === "hit");
+    }
+    if (old && old[0] === side) {
+      contacts--;
+      hits -= Number(old[1] === "hit");
+    }
+    result.push(contacts ? hits / contacts : null);
+  }
+  return result;
+}
+
+function drawChart() {
+  const width = chart.canvas.width, height = chart.canvas.height;
+  const x = (tick) => 44 + (width - 55) * tick / (replay.score.length - 1);
+  const y = (rate) => 12 + (height - 27) * (1 - rate);
+  chart.clearRect(0, 0, width, height);
+  chart.font = "13px system-ui";
+  for (const value of [0, .5, 1]) {
+    chart.fillStyle = "#b5c9cc";
+    chart.fillText(String(value * 100) + "%", 3, y(value) + 4);
+    chart.fillStyle = "#354b50";
+    chart.fillRect(x(0), y(value), width - 55, 1);
+  }
+  for (const [side, rates] of replay.rates.entries()) {
+    chart.beginPath();
+    chart.lineWidth = 2;
+    chart.strokeStyle = colors[side];
+    let hasPrior = false;
+    for (let t = 0; t < rates.length; t++) {
+      if (rates[t] === null) hasPrior = false;
+      else {
+        if (hasPrior) chart.lineTo(x(t), y(rates[t]));
+        else chart.moveTo(x(t), y(rates[t]));
+        hasPrior = true;
+      }
+    }
+    chart.stroke();
+    const rate = rates[index];
+    $(side === 0 ? "left-rate" : "right-rate").textContent =
+      (side === 0 ? "Left " : "Right ") + (rate === null ? "—" : (rate * 100).toFixed(1) + "%");
+  }
+  chart.fillStyle = "#eaf4f3";
+  chart.fillRect(x(index), 5, 1, height - 12);
+}
+
+function draw() {
+  if (!replay) return;
+  const slot = Number($("slot").value), start = (index * 5 + slot) * 36;
+  for (let i = 0; i < 36; i++) {
+    const col = i % 9, row = Math.floor(i / 9);
+    const value = replay.frames.charCodeAt(start + i);
+    const level = value === 255 ? 0 : replay.levels[value];
+    const cellX = col * 80, cellY = row * 80;
+    court.fillStyle = col === 0 || col === 8 ? "#20363e" : "#162329";
+    court.fillRect(cellX + 1, cellY + 1, 78, 78);
+    if (level > 0) {
+      court.globalAlpha = level;
+      court.fillStyle = col === 0 ? colors[0] : col === 8 ? colors[1] : "#eaf4f3";
+      court.fillRect(cellX + 20, cellY + 20, 40, 40);
+      court.globalAlpha = 1;
+    }
+  }
+  $("tick").value = index;
+  $("score").textContent = replay.score[index].join(" – ");
+  const [side, event] = replay.events[index];
+  const contacts = side === 0 ? "Left" : "Right";
+  $("event").textContent = event === "none" ? "" : contacts + " " + event;
+  $("feedback").textContent = "Left " + actions[replay.L_act[index]] + " · Right " +
+    actions[replay.R_act[index]] + " · Windows " + replay.stim[index].join(" / ");
+  drawChart();
+}
+
+function jump(value) {
+  if (!replay) return;
+  index = Math.max(0, Math.min(replay.score.length - 1, Math.trunc(value) || 0));
+  draw();
+}
+
+async function load() {
+  stop();
+  const requested = ++loadNumber;
+  replay = null;
+  $("status").textContent = "Loading replay";
+  try {
+    const entry = catalog[$("match").selectedIndex];
+    const chunkCache = load.cache || (load.cache = new Map());
+    if (!chunkCache.has(entry.chunk)) {
+      const res = await fetch("./chunks/" + entry.chunk);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      chunkCache.set(entry.chunk, await res.json());
+    }
+    const compressed = Uint8Array.from(atob(chunkCache.get(entry.chunk)[entry.key]), (c) => c.charCodeAt(0));
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const data = JSON.parse(await new Response(stream).text());
+    if (requested !== loadNumber) return;
+    data.frames = atob(data.frames);
+    data.rates = [rolling(data.events, 0), rolling(data.events, 1)];
+    replay = data;
+    $("left").textContent = "Left · " + data.players[0];
+    $("right").textContent = "Right · " + data.players[1];
+    $("status").textContent = entry.swap;
+    jump(0);
+  } catch (error) {
+    if (requested === loadNumber) $("status").textContent = "Replay could not open. " + error.message;
+  }
+}
+
+function play() {
+  if (!replay) return;
+  if (timer !== null) {
+    stop();
+    return;
+  }
+  if (index === replay.score.length - 1) jump(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => {
+    jump(index + 1);
+    if (index === replay.score.length - 1) stop();
+  }, 50 / Number($("speed").value));
+}
+
+$("match").addEventListener("change", load);
+$("slot").addEventListener("change", draw);
+$("play").addEventListener("click", play);
+$("speed").addEventListener("change", () => { if (timer !== null) { stop(); play(); } });
+$("prev").addEventListener("click", () => { stop(); jump(index - 1); });
+$("next").addEventListener("click", () => { stop(); jump(index + 1); });
+$("tick").addEventListener("change", () => { stop(); jump(Number($("tick").value)); });
+load();
+</script>
+</html>
